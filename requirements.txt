@@ -1,6 +1,7 @@
 accelerate
 datasets
 faiss-cpu
+FlagEmbedding
 nltk
 numpy
 openai

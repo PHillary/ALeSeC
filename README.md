@@ -11,7 +11,8 @@ ALeSeC/
   eval.py                # TREC run evaluator, including RecallCap
   requirements.txt
   prompts.py
-  bright/                # encoders and data preparation helpers
+  beir/                  # BEIR data preparation helpers
+  bright/                # BRIGHT encoders and data preparation helpers
   utils/
   vllm_server/
 ```
@@ -56,27 +57,49 @@ Current local examples:
 
 ## Prepare BEIR Data
 
-Prepare each BEIR dataset as follows:
-
-1. Write `pyserini_queries/<dataset>.tsv` with two columns: query id and query text.
-2. Write `pyserini_qrels/<dataset>.tsv` in TREC qrels format: `qid 0 docid relevance`.
-3. Write a JSONL corpus for Pyserini with `id` and `contents`.
-4. Build the sparse Lucene index with Pyserini.
-5. Build the dense FAISS index and `docid` file with the same document ids.
-
-Minimal sparse index command:
+BEIR now has its own helper directory, matching the BRIGHT workflow:
 
 ```bash
-python -m pyserini.index.lucene \
-  --collection JsonCollection \
-  --input /path/to/corpus_jsonl/<dataset> \
-  --index /path/to/BEIR_thinkqe/pyserini_indexes/<dataset> \
-  --generator DefaultLuceneDocumentGenerator \
-  --threads 16 \
-  --storeRaw
+cd /lisl/code/ALeSeC/beir
+python prepare_beir.py \
+  --raw-root /path/to/beir \
+  --output-root /lisl/data/BEIR_thinkqe \
+  --datasets scifact nfcorpus dbpedia-entity trec-covid
+
+DATA_ROOT=/lisl/data/BEIR_thinkqe \
+DOMAINS="scifact nfcorpus dbpedia-entity trec-covid" \
+bash build_sparse_indexes.sh
 ```
 
-Dense indexes must contain:
+`prepare_beir.py` converts standard BEIR files into:
+
+```text
+raw_corpus_<dataset>/corpus.jsonl
+pyserini_queries/<dataset>.tsv
+pyserini_qrels/<dataset>.tsv
+```
+
+`build_sparse_indexes.sh` builds Lucene indexes under:
+
+```text
+pyserini_indexes/<dataset>/
+```
+
+Build dense FAISS indexes with the BEIR helper:
+
+```bash
+cd /lisl/code/ALeSeC/beir
+DATA_ROOT=/lisl/data/BEIR_thinkqe \
+DOMAINS="scifact nfcorpus dbpedia-entity trec-covid" \
+MODEL=/lisl/model/Diver-Retriever-4B \
+ENCODER_TYPE=diver \
+DEVICE=cuda:0 \
+BATCH_SIZE=32 \
+MAX_LENGTH=4096 \
+bash build_dense_indexes.sh
+```
+
+Dense index directories must contain:
 
 ```text
 pyserini_diver_indexes/<dataset>/index
@@ -89,6 +112,8 @@ For bge-reasoner, put them under:
 pyserini_bge_reasoner_beir_indexes/<dataset>/index
 pyserini_bge_reasoner_beir_indexes/<dataset>/docid
 ```
+
+More details, including bge-reasoner indexing, are in `beir/README.md`.
 
 ## Prepare BRIGHT Data
 
