@@ -1,0 +1,17 @@
+accelerate
+datasets
+faiss-cpu
+nltk
+numpy
+openai
+pandas
+pyserini
+pytrec_eval
+scikit-learn
+scipy
+sentence-transformers
+torch
+tqdm
+transformers==4.48.2
+vllm
+setuptools==59.5.0

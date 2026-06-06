@@ -1,0 +1,88 @@
+#!/bin/bash
+set -euo pipefail
+
+# =====================================================
+# Build BEIR Dense Indexes for Local Models
+# 3 GPUs: one model per GPU
+# =====================================================
+
+export PYTHONIOENCODING=utf-8
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CODE_ROOT="$SCRIPT_DIR"
+DATA_ROOT="/lisl/data/BEIR_thinkqe"
+CORPUS_ROOT="/lisl/data"
+MODEL_ROOT="/lisl/model"
+
+DOMAINS=("dbpedia-entity" "scifact" "nfcorpus" "trec-covid")
+
+LOG_DIR="$CODE_ROOT"
+mkdir -p "$LOG_DIR"
+
+# 函数：构建索引
+build_model_index() {
+    local GPU_ID=$1
+    local MODEL_PATH=$2
+    local MODEL_TYPE=$3
+    local OUTPUT_FOLDER_NAME=$4
+    local BATCH_SIZE=$5
+    local MAX_LEN=$6
+
+    local INDEX_ROOT="${DATA_ROOT}/${OUTPUT_FOLDER_NAME}"
+    local LOG_FILE="${LOG_DIR}/build_some_index_${MODEL_TYPE}.log"
+
+    echo "########################################################"
+    echo "Building Index for: $MODEL_TYPE"
+    echo "   GPU: $GPU_ID"
+    echo "   Model Path: $MODEL_PATH"
+    echo "   Domains: ${DOMAINS[*]}"
+    echo "   Output: $INDEX_ROOT"
+    echo "   Batch Size: $BATCH_SIZE"
+    echo "   Max Length: $MAX_LEN"
+    echo "   Log: $LOG_FILE"
+    echo "########################################################"
+
+    if [ ! -d "$MODEL_PATH" ]; then
+        echo "Error: Model path not found at $MODEL_PATH" >&2
+        return 1
+    fi
+
+    CUDA_VISIBLE_DEVICES="$GPU_ID" python "${CODE_ROOT}/build_some_index.py" \
+        --corpus_root "$CORPUS_ROOT" \
+        --index_root_base "$INDEX_ROOT" \
+        --model_name "$MODEL_PATH" \
+        --model_type "$MODEL_TYPE" \
+        --batch_size "$BATCH_SIZE" \
+        --device "cuda:0" \
+        --max_length "$MAX_LEN" \
+        --domains "${DOMAINS[@]}" \
+        > "$LOG_FILE" 2>&1
+
+    echo "Completed: $MODEL_TYPE"
+}
+
+# =====================================================
+# 执行构建：一个 GPU 跑一个模型
+# =====================================================
+
+build_model_index 0 "${MODEL_ROOT}/bge-m3" "bge-m3" "pyserini_bge_m3_beir_indexes" 32 4096 &
+PID_BGE_M3=$!
+
+build_model_index 1 "${MODEL_ROOT}/ReasonIR-8B" "reasonir" "pyserini_reasonir_beir_indexes" 32 4096 &
+PID_REASONIR=$!
+
+build_model_index 3 "${MODEL_ROOT}/gte-large" "gte" "pyserini_gte_large_beir_indexes" 32 512 &
+PID_GTE=$!
+
+FAIL=0
+
+wait "$PID_BGE_M3" || FAIL=1
+wait "$PID_REASONIR" || FAIL=1
+wait "$PID_GTE" || FAIL=1
+
+if [ "$FAIL" -ne 0 ]; then
+    echo "One or more indexing jobs failed. Check logs in: $LOG_DIR" >&2
+    exit 1
+fi
+
+echo "All requested BEIR indexes built successfully. Logs: $LOG_DIR"
