@@ -23,20 +23,17 @@ RAW_BEIR_ROOT/
 ## Output Layout
 
 ```text
-BEIR_THINKQE_ROOT/
+BEIR_ALESEC_ROOT/
   raw_corpus_<dataset>/corpus.jsonl
   pyserini_queries/<dataset>.tsv
   pyserini_qrels/<dataset>.tsv
   pyserini_indexes/<dataset>/
 ```
 
-Dense indexes are built separately and should be placed in one of:
+Dense indexes are built separately and should be placed in:
 
 ```text
 pyserini_diver_indexes/<dataset>/
-pyserini_bge_reasoner_beir_indexes/<dataset>/
-pyserini_bge_m3_beir_indexes/<dataset>/
-pyserini_gte_large_beir_indexes/<dataset>/
 ```
 
 Each dense index directory must contain `index` and `docid`.
@@ -44,10 +41,10 @@ Each dense index directory must contain `index` and `docid`.
 ## Convert BEIR Files
 
 ```bash
-cd /lisl/code/ALeSeC/beir
+cd beir
 python prepare_beir.py \
-  --raw-root /path/to/beir \
-  --output-root /lisl/data/BEIR_thinkqe \
+  --raw-root <BEIR_RAW_ROOT> \
+  --output-root ../data/BEIR_ALeSeC \
   --datasets scifact nfcorpus dbpedia-entity trec-covid
 ```
 
@@ -55,8 +52,8 @@ If a dataset uses a split other than `test`, set:
 
 ```bash
 python prepare_beir.py \
-  --raw-root /path/to/beir \
-  --output-root /lisl/data/BEIR_thinkqe \
+  --raw-root <BEIR_RAW_ROOT> \
+  --output-root ../data/BEIR_ALeSeC \
   --datasets scifact \
   --qrels-split dev
 ```
@@ -64,8 +61,8 @@ python prepare_beir.py \
 ## Build Sparse Indexes
 
 ```bash
-cd /lisl/code/ALeSeC/beir
-DATA_ROOT=/lisl/data/BEIR_thinkqe \
+cd beir
+DATA_ROOT=../data/BEIR_ALeSeC \
 DOMAINS="scifact nfcorpus dbpedia-entity trec-covid" \
 bash build_sparse_indexes.sh
 ```
@@ -73,7 +70,7 @@ bash build_sparse_indexes.sh
 This builds Pyserini Lucene indexes under:
 
 ```text
-/lisl/data/BEIR_thinkqe/pyserini_indexes/<dataset>
+../data/BEIR_ALeSeC/pyserini_indexes/<dataset>
 ```
 
 ## Dense Indexes
@@ -90,29 +87,13 @@ where `docid` is a newline-separated list matching FAISS row order.
 Build Diver dense indexes:
 
 ```bash
-cd /lisl/code/ALeSeC/beir
-DATA_ROOT=/lisl/data/BEIR_thinkqe \
+cd beir
+DATA_ROOT=../data/BEIR_ALeSeC \
 DOMAINS="scifact nfcorpus dbpedia-entity trec-covid" \
-MODEL=/lisl/model/Diver-Retriever-4B \
-ENCODER_TYPE=diver \
+MODEL=../models/Diver-Retriever-4B \
 DEVICE=cuda:0 \
 BATCH_SIZE=32 \
 MAX_LENGTH=4096 \
-bash build_dense_indexes.sh
-```
-
-Build bge-reasoner dense indexes:
-
-```bash
-DATA_ROOT=/lisl/data/BEIR_thinkqe \
-DOMAINS="scifact nfcorpus dbpedia-entity trec-covid" \
-MODEL=/lisl/model/bge-reasoner-embed-qwen3-8b-0923 \
-ENCODER_TYPE=bge-reasoner \
-INDEX_ROOT=/lisl/data/BEIR_thinkqe/pyserini_bge_reasoner_beir_indexes \
-QUERY_INSTRUCTION="Given a query, retrieve relevant documents that provide the reasoning or solution." \
-DEVICE=cuda:0 \
-BATCH_SIZE=16 \
-MAX_LENGTH=512 \
 bash build_dense_indexes.sh
 ```
 
@@ -120,9 +101,9 @@ The Python entry point is:
 
 ```bash
 python build_dense_indexes.py \
-  --data-root /lisl/data/BEIR_thinkqe \
+  --data-root ../data/BEIR_ALeSeC \
   --datasets scifact nfcorpus dbpedia-entity trec-covid \
-  --model /lisl/model/Diver-Retriever-4B \
+  --model ../models/Diver-Retriever-4B \
   --encoder-type diver \
   --device cuda:0 \
   --max-length 4096

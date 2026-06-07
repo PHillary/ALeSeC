@@ -37,31 +37,18 @@ class VLLMCompletion(object):
             disable_custom_all_reduce=True,
             dtype="float16",
             enforce_eager=True,
-            # 新增
+            # Use multiprocessing workers.
             distributed_executor_backend="mp",
             trust_remote_code=True,
 
-            #swap_space=4,                  # 临时缓存
-            #cpu_offload_gb=8,             # ✅ 模型权重卸载到 CPU (单位 GB)
-            #enforce_eager=True,            # 动态执行模式，防止显存碎片化
+            #swap_space=4,                  # Temporary cache space.
+            #cpu_offload_gb=8,             # Offload model weights to CPU, in GB.
+            #enforce_eager=True,            # Eager execution can reduce memory fragmentation.
         )
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-    '''
-    def _generate(self, prompt, sampling_params):
-        outputs = self.engine.generate(prompt, sampling_params, streaming=True)
 
-        results = []
-        for output in outputs:
-            for generated_output in output.outputs:
-                results.append(generated_output.text)
-                #obj = json.loads(generated_output.text)
-                #results.append(obj["answer"])
-        return results
-    '''
     def _generate(self, prompt, sampling_params, max_retries=3):
-        """
-        调用 vLLM 生成，若 outputs 为空则最多 retry max_retries 次。
-        """
+        """Generate with vLLM and retry when the output is empty."""
         for attempt in range(1, max_retries + 1):
             try:
                 outputs = self.engine.generate(prompt, sampling_params)
@@ -71,12 +58,11 @@ class VLLMCompletion(object):
                 for output in outputs:
                     candidates = []
                     for generated_output in output.outputs:
-                        if generated_output.text.strip():  # 确保不是空
+                        if generated_output.text.strip():
                             candidates.append(generated_output.text)
-                            #results.append(generated_output.text)
                     results.append(candidates)
 
-                if results:  # 如果有结果就返回
+                if results:
                     return results
                 else:
                     print(f"[Retry {attempt}/{max_retries}] Empty output, retrying...")
@@ -87,7 +73,7 @@ class VLLMCompletion(object):
                 print(f"[Retry {attempt}/{max_retries}] Exception details: {e}")
                 traceback.print_exc()
 
-        # 最终还是失败
+        # All retries failed.
         print("❌ Generation failed after maximum retries.")
         return []
 
@@ -111,17 +97,8 @@ class VLLMCompletion(object):
         )
 
         prompt = messages
-        #prompt = parse_messages(messages)
         print(f"INPUT TO the model: {prompt}")
-        '''
-        get_result = False
-        while not get_result:
-            try:
-                responses = self._generate(prompt, sampling_params)
-                get_result = True
-            except:
-                sleep(1)
-        '''
+
         responses = self._generate(prompt, sampling_params)
 
         return responses 

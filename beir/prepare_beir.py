@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import argparse
 import csv
 import json
@@ -92,7 +91,7 @@ def convert_qrels(dataset_dir, output_root, dataset, split):
 def main():
     parser = argparse.ArgumentParser(description="Convert BEIR datasets to ALeSeC/Pyserini layout.")
     parser.add_argument("--raw-root", required=True, help="Directory containing extracted BEIR datasets.")
-    parser.add_argument("--output-root", required=True, help="Output root, e.g. /lisl/data/BEIR_thinkqe.")
+    parser.add_argument("--output-root", required=True, help="Output root, e.g. ../data/BEIR_ALeSeC.")
     parser.add_argument("--datasets", nargs="+", required=True)
     parser.add_argument("--qrels-split", default="test")
     args = parser.parse_args()

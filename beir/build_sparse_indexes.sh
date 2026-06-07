@@ -1,7 +1,9 @@
-#!/usr/bin/env bash
 set -euo pipefail
 
-DATA_ROOT="${DATA_ROOT:-/lisl/data/BEIR_thinkqe}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "${SCRIPT_DIR}"
+
+DATA_ROOT="${DATA_ROOT:-../data/BEIR_ALeSeC}"
 DOMAINS="${DOMAINS:-scifact nfcorpus dbpedia-entity trec-covid}"
 THREADS="${THREADS:-16}"
 

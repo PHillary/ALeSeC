@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import argparse
 import json
 import sys
@@ -14,15 +13,10 @@ BRIGHT_DIR = PROJECT_ROOT / "bright"
 sys.path.insert(0, str(BRIGHT_DIR))
 
 from diver_encoder import DiverEncoder  # noqa: E402
-from universal_encoder import UniversalEncoder  # noqa: E402
 
 
 DEFAULT_INDEX_DIRS = {
     "diver": "pyserini_diver_indexes",
-    "bge-reasoner": "pyserini_bge_reasoner_beir_indexes",
-    "bge-m3": "pyserini_bge_m3_beir_indexes",
-    "gte": "pyserini_gte_large_beir_indexes",
-    "reasonir": "pyserini_reasonir_beir_indexes",
 }
 
 
@@ -38,10 +32,8 @@ def read_corpus(path):
             yield docid, text
 
 
-def encode_batch(encoder, encoder_type, texts, max_length):
-    if encoder_type == "diver":
-        return encoder.encode(texts, max_length=max_length)
-    return encoder.encode(texts, is_query=False)
+def encode_batch(encoder, texts, max_length):
+    return encoder.encode(texts, max_length=max_length)
 
 
 def build_dataset_index(args, dataset):
@@ -59,16 +51,7 @@ def build_dataset_index(args, dataset):
         print(f"[beir-dense] skip {dataset}: existing index at {output_dir}")
         return
 
-    if args.encoder_type == "diver":
-        encoder = DiverEncoder(args.model, device=args.device)
-    else:
-        encoder = UniversalEncoder(
-            model_name=args.model,
-            model_type=args.encoder_type,
-            device=args.device,
-            max_length=args.max_length,
-            query_instruction=args.query_instruction,
-        )
+    encoder = DiverEncoder(args.model, device=args.device)
 
     index = None
     docids = []
@@ -81,7 +64,7 @@ def build_dataset_index(args, dataset):
         if len(batch_texts) < args.batch_size:
             continue
 
-        vectors = encode_batch(encoder, args.encoder_type, batch_texts, args.max_length)
+        vectors = encode_batch(encoder, batch_texts, args.max_length)
         vectors = np.ascontiguousarray(vectors, dtype=np.float32)
         if index is None:
             index = faiss.IndexFlatIP(vectors.shape[1])
@@ -91,7 +74,7 @@ def build_dataset_index(args, dataset):
         batch_texts = []
 
     if batch_texts:
-        vectors = encode_batch(encoder, args.encoder_type, batch_texts, args.max_length)
+        vectors = encode_batch(encoder, batch_texts, args.max_length)
         vectors = np.ascontiguousarray(vectors, dtype=np.float32)
         if index is None:
             index = faiss.IndexFlatIP(vectors.shape[1])
@@ -111,19 +94,14 @@ def build_dataset_index(args, dataset):
 
 def main():
     parser = argparse.ArgumentParser(description="Build BEIR dense FAISS indexes for ALeSeC.")
-    parser.add_argument("--data-root", default="/lisl/data/BEIR_thinkqe")
+    parser.add_argument("--data-root", default="../data/BEIR_ALeSeC")
     parser.add_argument("--datasets", nargs="+", default=["scifact", "nfcorpus", "dbpedia-entity", "trec-covid"])
     parser.add_argument("--model", required=True, help="Path or HF name of the dense encoder.")
-    parser.add_argument(
-        "--encoder-type",
-        required=True,
-        choices=["diver", "bge-reasoner", "bge-m3", "gte", "e5", "bert", "reasonir", "stella"],
-    )
+    parser.add_argument("--encoder-type", default="diver", choices=["diver"])
     parser.add_argument("--index-root", default=None)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--max-length", type=int, default=512)
-    parser.add_argument("--query-instruction", default=None)
     parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()
 

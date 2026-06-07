@@ -14,36 +14,28 @@ class TrecEvaluator(object):
             last_line = line
         metric = float(last_line.split("\t")[-1].strip())
         return metric
-    """
-    def calc_trec_metric(self, cmd, qrels_name, trec_name, ):
-        final_cmd = f"{self.base_cmd} -c {cmd} {qrels_name} {trec_name}"
-        print(f"run {final_cmd}")
-        p = os.popen(final_cmd)
-        return self.extract_from_stdout(p)
-    """
     def calc_trec_metric(self, cmd, qrels_name, trec_name):
-        # 1. 读取 qrels 文件
+        # Read qrels.
         qrels = {}
         with open(qrels_name, encoding='utf-8') as f:
             for line in f:
                 qid, _, docid, rel = line.strip().split()
                 qrels.setdefault(qid, {})[docid] = int(rel)
 
-        # 2. 读取 trec 文件
+        # Read the TREC run.
         run = {}
         with open(trec_name, encoding='utf-8') as f:
             for line in f:
                 qid, _, docid, rank, score, _ = line.strip().split()
                 run.setdefault(qid, {})[docid] = float(score)
 
-        # 3. 初始化评估器
-        # 【关键修复】：这里必须把 . 替换成 _，保证 pytrec_eval 能正确识别 ndcg 和 recall
+        # Normalize metric names for pytrec_eval.
         metric = cmd.split()[-1].replace('ndcg_cut.', 'ndcg_cut_').replace('recall.', 'recall_')
         
         evaluator = pytrec_eval.RelevanceEvaluator(qrels, {metric})
         results = evaluator.evaluate(run)
 
-        # 4. 平均指标
+        # Average over queries.
         mean_metric = sum(v[metric] for v in results.values()) / len(results)
         return mean_metric
 
